@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scratchpad — BCBC ICCL</title>
+<link rel="icon" type="image/svg+xml" href="scratchpad-favicon.svg">
+<style>
+body { background:#0d1117; color:#e6edf3; font-family:Georgia,'Times New Roman',serif; line-height:1.6; margin:0; padding:1.6rem 1rem 2.4rem; }
+main { max-width:900px; margin:0 auto; }
+h1 { font-size:1.55rem; border-bottom:2px solid #2f81f7; padding-bottom:.4rem; margin:.2rem 0 .4rem; }
+.sub { color:#8b949e; font-size:.95rem; margin:.2rem 0 1rem; }
+.note { border:1px solid #d29922; padding:.6rem 1rem; border-radius:8px; color:#e3b341; font-size:.95rem; }
+label { display:block; font-size:.9rem; color:#8b949e; margin:.9rem 0 .3rem; }
+input[type=text] { width:100%; box-sizing:border-box; background:#161b22; color:#e6edf3; border:1px solid #30363d; border-radius:8px; padding:.55rem .8rem; font-size:1rem; font-family:inherit; }
+textarea { width:100%; box-sizing:border-box; min-height:46vh; background:#161b22; color:#e6edf3; border:1px solid #30363d; border-radius:10px; padding:1rem; font-size:1.02rem; line-height:1.6; font-family:ui-monospace,'Courier New',monospace; resize:vertical; }
+.row { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:1rem; }
+button { background:#21262d; color:#e6edf3; border:1px solid #30363d; border-radius:8px; padding:.6rem 1.1rem; font-size:1rem; cursor:pointer; font-family:inherit; }
+button:hover { border-color:#2f81f7; }
+button.primary { background:#1f6feb; border-color:#1f6feb; color:#fff; font-weight:700; }
+button.danger { background:#5a1d1d; border-color:#8b2c2c; color:#ffb4a2; font-weight:700; }
+.meta { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem; color:#8b949e; font-size:.88rem; margin-top:.5rem; }
+footer { margin-top:2.6rem; border-top:1px solid #30363d; padding-top:.8rem; font-size:.85rem; color:#8b949e; }
+#print-area { display:none; }
+@media print {
+  body { background:#fff; color:#000; padding:0; }
+  main > *:not(#print-area) { display:none !important; }
+  #print-area { display:block !important; white-space:pre-wrap; font-family:ui-monospace,'Courier New',monospace; font-size:12pt; color:#000; }
+}
+</style>
+</head>
+<body>
+<main>
+<p style="margin:0 0 .8rem"><a href="index.html" style="color:#79c0ff;font-weight:700;text-decoration:none">&larr; Back to ICCL main page</a></p>
+<h1>Scratchpad</h1>
+<p class="sub">A temporary place to type, assemble, and stage text. Yours, on the private side.</p>
+<p class="note"><strong>How this pad works:</strong> what you type is kept only in this browser, on this machine — nothing is sent to or stored on any server. It autosaves here as you type, so an accidental close loses nothing. <strong>Destroy</strong> wipes it from the screen and from this browser, for good. Export first if you want a copy.</p>
+
+<label for="pad">Your text</label>
+<textarea id="pad" placeholder="Type or paste here…" autofocus></textarea>
+<div class="meta"><span id="counts">0 characters · 0 words</span><span id="saved">Not saved yet</span></div>
+
+<label for="fname">Export filename (your choice — no extension needed)</label>
+<input type="text" id="fname" value="scratchpad">
+
+<div class="row">
+<button class="primary" id="btn-copy" type="button">Copy all</button>
+<button id="btn-md" type="button">Export as MD</button>
+<button id="btn-pdf" type="button">Export as PDF</button>
+<button id="btn-clear" type="button">Clear screen only</button>
+<button class="danger" id="btn-destroy" type="button">Make it disappear</button>
+</div>
+
+<pre id="print-area"></pre>
+
+<footer>BCBC ICCL · Scratchpad v01 · 2026-12-23 · Private — lives in your browser, dies on Destroy</footer>
+</main>
+<script>
+(function(){
+  var KEY = 'bcbc-iccl-scratchpad-v01';
+  var pad = document.getElementById('pad');
+  var fname = document.getElementById('fname');
+  var counts = document.getElementById('counts');
+  var saved = document.getElementById('saved');
+  var printArea = document.getElementById('print-area');
+
+  function stamp(){
+    var d = new Date();
+    return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  }
+  function updateCounts(){
+    var t = pad.value;
+    var w = t.trim() ? t.trim().split(/\s+/).length : 0;
+    counts.textContent = t.length + ' characters · ' + w + ' words';
+  }
+  function persist(){
+    try { localStorage.setItem(KEY, pad.value); saved.textContent = 'Saved in this browser · ' + stamp(); }
+    catch(e){ saved.textContent = 'Browser storage unavailable — export to keep a copy'; }
+  }
+  var timer = null;
+  pad.addEventListener('input', function(){
+    updateCounts();
+    saved.textContent = 'Saving…';
+    clearTimeout(timer); timer = setTimeout(persist, 400);
+  });
+
+  try {
+    var old = localStorage.getItem(KEY);
+    if (old) { pad.value = old; saved.textContent = 'Restored from this browser'; }
+  } catch(e){}
+  updateCounts();
+
+  function cleanName(){
+    var n = (fname.value || 'scratchpad').trim().replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, '-');
+    return n || 'scratchpad';
+  }
+  function download(name, text, type){
+    var blob = new Blob([text], {type: type});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 300);
+  }
+
+  document.getElementById('btn-copy').addEventListener('click', function(){
+    pad.select();
+    var done = function(){ saved.textContent = 'Copied · ' + stamp(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pad.value).then(done, function(){ document.execCommand('copy'); done(); });
+    } else { document.execCommand('copy'); done(); }
+  });
+  document.getElementById('btn-md').addEventListener('click', function(){
+    download(cleanName() + '.md', pad.value, 'text/markdown');
+    saved.textContent = 'Exported MD · ' + stamp();
+  });
+  document.getElementById('btn-pdf').addEventListener('click', function(){
+    printArea.textContent = pad.value;
+    var oldTitle = document.title;
+    document.title = cleanName();
+    window.print();
+    setTimeout(function(){ document.title = oldTitle; }, 600);
+    saved.textContent = 'PDF export opened — choose “Save as PDF” · ' + stamp();
+  });
+  document.getElementById('btn-clear').addEventListener('click', function(){
+    if (!pad.value || confirm('Clear the screen? The copy saved in this browser stays — use “Make it disappear” to wipe both.')) {
+      pad.value = ''; updateCounts(); pad.focus();
+      saved.textContent = 'Screen cleared · saved copy still in this browser';
+    }
+  });
+  document.getElementById('btn-destroy').addEventListener('click', function(){
+    if (confirm('Make it disappear? The text on screen AND the copy saved in this browser are wiped. This cannot be undone.')) {
+      pad.value = ''; updateCounts();
+      try { localStorage.removeItem(KEY); } catch(e){}
+      saved.textContent = 'Gone. Nothing remains in this browser.';
+      pad.focus();
+    }
+  });
+})();
+</script>
+</body>
+</html>
